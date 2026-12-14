@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <public type="attr" name="action" />
+    <public type="attr" name="allowBackup" />
+    <public type="attr" name="category" />
+    <public type="attr" name="configChanges" />
+    <public type="attr" name="exported" />
+    <public type="attr" name="icon" />
+    <public type="attr" name="label" />
+    <public type="attr" name="layout_height" />
+    <public type="attr" name="layout_marginTop" />
+    <public type="attr" name="layout_width" />
+    <public type="attr" name="maxSdkVersion" />
+    <public type="attr" name="minSdkVersion" />
+    <public type="attr" name="name" />
+    <public type="attr" name="padding" />
+    <public type="attr" name="permission" />
+    <public type="attr" name="targetSdkVersion" />
+    <public type="attr" name="theme" />
+    <public type="attr" name="usesCleartextTraffic" />
+    <public type="attr" name="versionCode" />
+    <public type="attr" name="versionName" />
+    <public type="attr" name="gravity" />
+    <public type="attr" name="orientation" />
+    <public type="attr" name="id" />
+    <public type="attr" name="text" />
+    <public type="attr" name="textSize" />
+    <public type="attr" name="textStyle" />
+    <public type="attr" name="hint" />
+    <public type="attr" name="inputType" />
+    <public type="attr" name="max" />
+    <public type="attr" name="progress" />
+    <public type="attr" name="visibility" />
+    <public type="attr" name="fontFamily" />
+</resources>

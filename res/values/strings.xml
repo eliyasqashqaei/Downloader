@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">دانلودر جهانی</string>
+    <string name="link_label">لینک موزیک یا ویدیو بفرستید</string>
+    <string name="btn_download">دانلود</string>
+    <string name="hint_url">https://youtu.be/… یا لینک تیک تاک / اینستا / تلگرام / ساندکلاود / اسپاتیفای</string>
+    <string name="platform_youtube">یوتیوب</string>
+    <string name="platform_tiktok">تیک تاک</string>
+    <string name="platform_instagram">اینستاگرام</string>
+    <string name="platform_telegram">تلگرام</string>
+    <string name="platform_soundcloud">ساندکلاود</string>
+    <string name="platform_spotify">اسپاتیفای (پیش‌نمایش)</string>
+    <string name="platform_unknown">سایر سایت‌ها</string>
+    <string name="msg_detecting">در حال تشخیص و پردازش…</string>
+    <string name="msg_downloading">در حال دانلود {p}٪</string>
+    <string name="msg_done">اتمام یافت و ذخیره شد:</string>
+    <string name="msg_fail">خطا: {e}</string>
+    <string name="msg_save">ذخیره در:</string>
+    <string name="msg_spotify_limit">اسپاتیفای فقط پیش‌ نمایش ۳۰ثانیه‌ای دارد. فایل کامل نیاز به حساب پریمیوم/DRM دارد.</string>
+    <string name="status_idle">آماده است.</string>
+</resources>
