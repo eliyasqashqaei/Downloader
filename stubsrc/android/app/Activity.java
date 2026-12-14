@@ -10,8 +10,8 @@ public class Activity extends Context {
     public static final String DOWNLOAD_SERVICE = "download";
     public static final int MODE_PRIVATE = 0;
 
-    public void onCreate(Bundle state) {}
-    public void onDestroy() {}
+    protected void onCreate(Bundle state) {}
+    protected void onDestroy() {}
     public void setContentView(int layoutResId) {}
     public void setContentView(View view) {}
     public View findViewById(int id) { return null; }
