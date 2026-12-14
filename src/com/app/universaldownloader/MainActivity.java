@@ -2,7 +2,6 @@ package com.app.universaldownloader;
 
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.app.DownloadManager.Request;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -337,12 +336,12 @@ public class MainActivity extends Activity {
     /* ---------- download ---------- */
     private void startDownload(String directUrl, String title, String mime) {
         Uri uri = Uri.parse(directUrl);
-        Request req = dm.new Request(uri);
+        DownloadManager.Request req = new DownloadManager.Request(uri);
         req.setTitle(safeFileName(title));
         req.setDescription("دانلود شده توسط دانلودر جهانی");
         req.setMimeType(mime);
         req.allowScanningByMediaScanner();
-        req.setNotificationVisibility(Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "UniversalDownloader");
         dir.mkdirs();
         File out = new File(dir, safeFileName(title) + "." + ext(mime));

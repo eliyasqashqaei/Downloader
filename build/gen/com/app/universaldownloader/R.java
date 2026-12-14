@@ -8,36 +8,39 @@
 package com.app.universaldownloader;
 
 public final class R {
+  public static final class drawable {
+    public static final int ic_launcher=0x7f010000;
+  }
   public static final class id {
-    public static final int btnDownload=0x7f010000;
-    public static final int btnHistory=0x7f010001;
-    public static final int etUrl=0x7f010002;
-    public static final int pb=0x7f010003;
-    public static final int tvLog=0x7f010004;
-    public static final int tvStatus=0x7f010005;
-    public static final int tvTitle=0x7f010006;
+    public static final int btnDownload=0x7f020000;
+    public static final int btnHistory=0x7f020001;
+    public static final int etUrl=0x7f020002;
+    public static final int pb=0x7f020003;
+    public static final int tvLog=0x7f020004;
+    public static final int tvStatus=0x7f020005;
+    public static final int tvTitle=0x7f020006;
   }
   public static final class layout {
-    public static final int main=0x7f020000;
+    public static final int main=0x7f030000;
   }
   public static final class string {
-    public static final int app_name=0x7f030000;
-    public static final int btn_download=0x7f030001;
-    public static final int hint_url=0x7f030002;
-    public static final int link_label=0x7f030003;
-    public static final int msg_detecting=0x7f030004;
-    public static final int msg_done=0x7f030005;
-    public static final int msg_downloading=0x7f030006;
-    public static final int msg_fail=0x7f030007;
-    public static final int msg_save=0x7f030008;
-    public static final int msg_spotify_limit=0x7f030009;
-    public static final int platform_instagram=0x7f03000a;
-    public static final int platform_soundcloud=0x7f03000b;
-    public static final int platform_spotify=0x7f03000c;
-    public static final int platform_telegram=0x7f03000d;
-    public static final int platform_tiktok=0x7f03000e;
-    public static final int platform_unknown=0x7f03000f;
-    public static final int platform_youtube=0x7f030010;
-    public static final int status_idle=0x7f030011;
+    public static final int app_name=0x7f040000;
+    public static final int btn_download=0x7f040001;
+    public static final int hint_url=0x7f040002;
+    public static final int link_label=0x7f040003;
+    public static final int msg_detecting=0x7f040004;
+    public static final int msg_done=0x7f040005;
+    public static final int msg_downloading=0x7f040006;
+    public static final int msg_fail=0x7f040007;
+    public static final int msg_save=0x7f040008;
+    public static final int msg_spotify_limit=0x7f040009;
+    public static final int platform_instagram=0x7f04000a;
+    public static final int platform_soundcloud=0x7f04000b;
+    public static final int platform_spotify=0x7f04000c;
+    public static final int platform_telegram=0x7f04000d;
+    public static final int platform_tiktok=0x7f04000e;
+    public static final int platform_unknown=0x7f04000f;
+    public static final int platform_youtube=0x7f040010;
+    public static final int status_idle=0x7f040011;
   }
 }

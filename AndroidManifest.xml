@@ -9,6 +9,7 @@
 
     <application
         android:label="دانلودر جهانی"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="true">
         <activity

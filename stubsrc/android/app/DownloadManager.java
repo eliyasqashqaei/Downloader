@@ -7,7 +7,7 @@ public class DownloadManager extends Context {
     public static final String ACTION_DOWNLOAD_COMPLETE = "android.intent.action.DOWNLOAD_COMPLETE";
     public static final String EXTRA_DOWNLOAD_ID = "android.intent.extra.DOWNLOAD_ID";
 
-    public class Request {
+    public static class Request {
         public static final int VISIBILITY_VISIBLE_NOTIFY_COMPLETED = 2;
 
         public Request(Uri uri) {}
