@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دانلودر جهانی</string>
+    <string name="header_title">دانلودر جهانی</string>
+    <string name="header_subtitle">دانلود ویدیو و موزیک از یوتیوب، اینستاگرام، تیک‌تاک، تلگرام، ساندکلاد، اسپاتیفای و هر سایتی که ویدیو یا آهنگ پخش می‌کند</string>
+
+    <string name="label_link">لینک ویدیو یا آهنگ</string>
+    <string name="hint_link">لینک را اینجا بچسبانید…</string>
+    <string name="btn_paste">چسباندن از کلیپ‌بورد</string>
+    <string name="clipboard_filled">لینک از کلیپ‌بورد خوانده شد</string>
+
+    <string name="label_mode">چه چیزی دانلود شود؟</string>
+    <string name="mode_video">ویدیو (تصویر + صدا)</string>
+    <string name="mode_audio">فقط صدا (موزیک)</string>
+    <string name="label_video_quality">کیفیت ویدیو</string>
+    <string name="label_audio_format">فرمت فایل صوتی</string>
+
+    <string name="quality_best">بهترین کیفیت موجود</string>
+    <string name="quality_1080">بهترین کیفیت تا 1080p</string>
+    <string name="quality_720">بهترین کیفیت تا 720p</string>
+    <string name="quality_480">بهترین کیفیت تا 480p</string>
+    <string name="quality_360">بهترین کیفیت تا 360p</string>
+
+    <string name="btn_download">دانلود</string>
+    <string name="btn_cancel">لغو</string>
+    <string name="btn_open">باز کردن</string>
+    <string name="btn_share">اشتراک‌گذاری</string>
+    <string name="btn_update">به‌روزرسانی موتور</string>
+
+    <string name="spotify_note">نکته اسپاتیفای: دانلود مستقیم از اسپاتیفای ممکن نیست. اپ لینک آهنگ اسپاتیفای را می‌خواند و همان آهنگ را با نام و خواننده از یوتیوب پیدا و دانلود می‌کند.</string>
+
+    <string name="engine_loading">موتور دانلود: در حال آماده‌سازی…</string>
+    <string name="engine_ready">موتور دانلود آماده است</string>
+    <string name="engine_updating">در حال به‌روزرسانی موتور دانلود…</string>
+    <string name="engine_updated">موتور دانلود به‌روز شد</string>
+    <string name="engine_up_to_date">موتور دانلود از قبل به‌روز بود</string>
+    <string name="engine_update_failed">به‌روزرسانی موتور ناموفق بود (اتصال اینترنت یا دسترسی به گیت‌هاب را بررسی کنید)</string>
+
+    <string name="history_title">تاریخچه دانلودها</string>
+    <string name="history_clear">پاک کردن همه</string>
+    <string name="history_empty">هنوز دانلودی انجام نشده است.</string>
+    <string name="history_delete">حذف</string>
+    <string name="history_removed">از تاریخچه حذف شد</string>
+
+    <string name="result_success">دانلود کامل شد</string>
+    <string name="result_saved_to">ذخیره شد در</string>
+
+    <string name="status_preparing">در حال آماده‌سازی موتور دانلود…</string>
+    <string name="status_downloading">در حال دانلود…</string>
+    <string name="status_converting">در حال تبدیل صدا…</string>
+    <string name="status_merging">در حال ترکیب ویدیو و صدا…</string>
+    <string name="status_saving">در حال ذخیره در حافظه گوشی…</string>
+    <string name="status_spotify">دریافت اطلاعات آهنگ از اسپاتیفای…</string>
+    <string name="status_spotify_search">جست‌وجوی آهنگ در یوتیوب: %1$s</string>
+    <string name="status_canceling">در حال لغو…</string>
+    <string name="status_canceled">دانلود لغو شد</string>
+    <string name="status_done">ذخیره شد</string>
+    <string name="eta_remaining">زمان باقی‌مانده: %1$s</string>
+    <string name="eta_unknown">زمان باقی‌مانده: --:--</string>
+
+    <string name="err_empty_link">اول لینک را وارد کنید.</string>
+    <string name="err_no_clipboard">در کلیپ‌بورد لینکی پیدا نشد.</string>
+    <string name="err_bad_link">لینک معتبر نیست. لینک کامل را وارد کنید (با https://).</string>
+    <string name="err_permission_storage">برای ذخیره فایل در گوشی، اجازه دسترسی به حافظه لازم است. دوباره دکمه دانلود را بزنید.</string>
+    <string name="err_no_file">فایلی برای ذخیره پیدا نشد. لینک را بررسی کنید.</string>
+    <string name="err_engine">موتور دانلود آماده نشد: %1$s</string>
+    <string name="err_spotify_not_track">فقط لینک تک‌آهنگ اسپاتیفای پشتیبانی می‌شود (آلبوم و پلی‌لیست نه).</string>
+    <string name="err_spotify_meta">اطلاعات آهنگ اسپاتیفای خوانده نشد. لینک را بررسی کنید یا لینک یوتیوب همان آهنگ را بدهید.</string>
+    <string name="err_youtube_block">یوتیوب این درخواست را محدود کرده است. دکمه «به‌روزرسانی موتور» را بزنید و دوباره تلاش کنید.</string>
+    <string name="err_unsupported">این لینک پشتیبانی نمی‌شود یا صفحه ویدیو قابل خواندن نیست.</string>
+    <string name="err_unavailable">این ویدیو در دسترس نیست (ممکن است حذف، خصوصی یا محدود به سن باشد).</string>
+    <string name="err_private">این محتوا خصوصی است یا به حساب کاربری نیاز دارد. اپ از ورود به حساب پشتیبانی نمی‌کند.</string>
+    <string name="err_network">اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="err_unknown">دانلود ناموفق بود.</string>
+    <string name="err_details">جزئیات فنی</string>
+
+    <string name="toast_saved">فایل ذخیره شد</string>
+    <string name="toast_no_app">برنامه‌ای برای باز کردن این فایل پیدا نشد.</string>
+    <string name="toast_share_title">اشتراک‌گذاری فایل</string>
+    <string name="toast_history_cleared">تاریخچه پاک شد</string>
+    <string name="msg_replace_running">یک دانلود در حال اجراست. صبر کنید یا آن را لغو کنید.</string>
+    <string name="msg_engine_not_ready">موتور دانلود در حال آماده‌سازی است. چند لحظه بعد دوباره تلاش کنید.</string>
+    <string name="type_video">ویدیو</string>
+    <string name="type_audio">موزیک</string>
+    <string name="download_failed_title">دانلود ناموفق بود</string>
+</resources>
