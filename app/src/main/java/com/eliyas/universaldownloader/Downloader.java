@@ -1,49 +1,44 @@
 package com.eliyas.universaldownloader;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.net.Uri;
 
 import com.yausername.ffmpeg.FFmpeg;
 import com.yausername.youtubedl_android.YoutubeDL;
 import com.yausername.youtubedl_android.YoutubeDLRequest;
 import com.yausername.youtubedl_android.YoutubeDLResponse;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import kotlin.Unit;
 import kotlin.jvm.functions.Function3;
 
 /**
  * Download engine.
- * Uses yt-dlp + Python + ffmpeg bundled inside the app (youtubedl-android).
- * Spotify links are resolved to "title + artist" and searched on YouTube.
+ *
+ * yt-dlp, Python and ffmpeg are bundled in the app (youtubedl-android). The engine is
+ * prepared as soon as the app process starts (see {@link App}), so a download can begin
+ * right away. Spotify links are resolved to a song (title + artist) and the same song
+ * is downloaded from YouTube, or from SoundCloud when YouTube fails.
  */
 public final class Downloader {
 
-    private static final String BUNDLED_YTDLP_VERSION = "2025.11.12";
-    private static final String ENGINE_PREFS = "engine_prefs";
-    private static final String KEY_LAST_UPDATE_CHECK = "last_update_check";
+    private static final String PROGRESS_TEMPLATE =
+            "download:UDLP|%(progress.status)s|%(progress.downloaded_bytes)s|"
+                    + "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s";
 
     private static volatile boolean initialized = false;
+    private static volatile boolean warming = false;
+    private static final CopyOnWriteArrayList<Listener> initListeners = new CopyOnWriteArrayList<>();
 
     public interface Listener {
         void onStatus(String message);
 
-        void onProgress(float progress, long etaSeconds, String line);
+        void onProgress(ProgressTracker.Update update);
 
         void onSuccess(MediaSaver.Saved file);
 
@@ -61,145 +56,196 @@ public final class Downloader {
     private Downloader() {
     }
 
-    /** Prepare yt-dlp, Python and ffmpeg. Safe to call from any thread. */
+    public static boolean isReady() {
+        return initialized;
+    }
+
+    /** Installed yt-dlp version (updated or bundled). */
+    public static String engineVersion(Context context) {
+        return EngineUpdater.version(context);
+    }
+
+    /** Listen to engine warm-up messages while the UI is visible. */
+    public static void addInitListener(Listener l) {
+        if (l != null && !initListeners.contains(l)) initListeners.add(l);
+    }
+
+    public static void removeInitListener(Listener l) {
+        initListeners.remove(l);
+    }
+
+    private static void broadcastStatus(String message) {
+        for (Listener l : initListeners) {
+            try {
+                l.onStatus(message);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Start preparing the engine as early as possible. Called from Application.onCreate
+     * and from the main screen. Does not block the caller.
+     */
+    public static void warmUpAsync(Context context) {
+        final Context app = context.getApplicationContext();
+        if (initialized || warming) return;
+        warming = true;
+        Thread t = new Thread(() -> {
+            try {
+                ensureInit(app, null);
+                prewarmProcess();
+            } catch (Throwable ignored) {
+            } finally {
+                warming = false;
+            }
+            // Check for a newer yt-dlp in the background, never in the download path.
+            EngineUpdater.autoUpdateAsync(app);
+        }, "engine-warmup");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
+     * Prepare yt-dlp, Python and ffmpeg. Safe to call from any thread; only the first
+     * call does work, all other calls wait for it and then return at once.
+     */
     public static synchronized void ensureInit(Context context, Listener listener) throws Exception {
         if (initialized) return;
         Context app = context.getApplicationContext();
         try {
             if (listener != null) listener.onStatus(app.getString(R.string.status_preparing));
+            FastPrep.Progress progress = (percent, label) -> {
+                String msg = app.getString(R.string.status_warm, Ui.fa(String.valueOf(percent)) + "٪");
+                if (listener != null) listener.onStatus(msg);
+                broadcastStatus(msg);
+            };
+            try {
+                FastPrep.prepare(app, progress);
+            } catch (Throwable ignored) {
+                // Our fast unpacking failed (for example disk full). The library will
+                // unpack the files itself, slower but with the same result.
+            }
+            String starting = app.getString(R.string.status_starting_engine);
+            if (listener != null) listener.onStatus(starting);
+            broadcastStatus(starting);
             YoutubeDL.getInstance().init(app);
             try {
                 FFmpeg.getInstance().init(app);
             } catch (Throwable ignored) {
-                // ffmpeg is optional for pure video downloads
+                // ffmpeg is optional for single-file video downloads
             }
-            maybeAutoUpdate(app);
             initialized = true;
+            broadcastStatus(app.getString(R.string.engine_ready));
         } catch (Throwable t) {
             String msg = t.getMessage() == null ? t.toString() : t.getMessage();
             throw new Exception(msg, t);
         }
     }
 
-    /**
-     * Refresh yt-dlp at most once a day so YouTube and other sites keep working.
-     * Gives up waiting after 20 seconds and continues with the bundled version.
-     */
-    private static void maybeAutoUpdate(Context app) {
-        SharedPreferences sp = app.getSharedPreferences(ENGINE_PREFS, Context.MODE_PRIVATE);
-        long last = sp.getLong(KEY_LAST_UPDATE_CHECK, 0L);
-        if (System.currentTimeMillis() - last < 24L * 3600L * 1000L) return;
-        Thread t = new Thread(() -> {
-            try {
-                YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel._STABLE);
-            } catch (Throwable ignored) {
-            }
-        }, "ytdlp-auto-update");
-        t.setDaemon(true);
-        t.start();
+    /** Run yt-dlp once so Python modules and the binary are already in memory cache. */
+    private static void prewarmProcess() {
         try {
-            t.join(20000L);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        sp.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply();
-    }
-
-    /** Manual update from the UI. Returns true if a newer yt-dlp was installed. */
-    public static boolean updateEngine(Context context) throws Exception {
-        Context app = context.getApplicationContext();
-        ensureInit(app, null);
-        YoutubeDL.UpdateStatus status = YoutubeDL.getInstance()
-                .updateYoutubeDL(app, YoutubeDL.UpdateChannel._STABLE);
-        app.getSharedPreferences(ENGINE_PREFS, Context.MODE_PRIVATE)
-                .edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply();
-        return status == YoutubeDL.UpdateStatus.DONE;
-    }
-
-    public static String engineVersion(Context context) {
-        try {
-            String v = YoutubeDL.getInstance().version(context);
-            if (v != null && !v.isEmpty()) return v;
+            YoutubeDLRequest req = new YoutubeDLRequest(new ArrayList<String>());
+            req.addOption("--version");
+            YoutubeDL.getInstance().execute(req, "prewarm", null);
         } catch (Throwable ignored) {
         }
-        return BUNDLED_YTDLP_VERSION;
     }
 
     /** Run one download on the calling (background) thread. */
     public static void download(Context context, String rawUrl, boolean audioOnly,
                                 String height, String audioFormat, String processId,
                                 Listener listener) {
-        Context app = context.getApplicationContext();
+        final Context app = context.getApplicationContext();
         File tmp = null;
+        ProgressTracker tracker = new ProgressTracker(audioOnly, audioFormat, listener::onProgress);
         try {
+            tracker.setPhase(ProgressTracker.PHASE_PREPARING, null);
+            listener.onStatus(app.getString(R.string.status_preparing));
             ensureInit(app, listener);
-            String url = rawUrl.trim();
 
-            String spotifyId = spotifyTrackId(url);
-            if (spotifyId != null) {
-                if (spotifyId.isEmpty()) {
+            String url = rawUrl.trim();
+            String soundcloudQuery = null;
+            Spotify.Track spotifyTrack = null;
+
+            if (Spotify.looksLikeSpotify(url)) {
+                tracker.setPhase(ProgressTracker.PHASE_SEARCH, null);
+                listener.onStatus(app.getString(R.string.status_spotify));
+                String expanded = Spotify.expandShortLink(url);
+                Spotify.Link link = Spotify.parseLink(expanded == null ? url : expanded);
+                if (link == null || link.kind == 0) {
                     throw new UserException(app.getString(R.string.err_spotify_not_track));
                 }
-                listener.onStatus(app.getString(R.string.status_spotify));
-                String query = spotifySearchQuery(app, spotifyId);
-                listener.onStatus(app.getString(R.string.status_spotify_search, query));
-                url = "ytsearch1:" + query;
-            }
-
-            File base = app.getExternalFilesDir(null);
-            if (base == null) base = app.getFilesDir();
-            tmp = new File(base, "work/" + processId);
-            deleteRecursive(tmp);
-            if (!tmp.mkdirs() && !tmp.isDirectory()) {
-                throw new IOException("Cannot create temp folder");
-            }
-
-            YoutubeDLRequest request = new YoutubeDLRequest(url);
-            request.addOption("-o", new File(tmp, "%(title).100s.%(ext)s").getAbsolutePath());
-            request.addOption("--no-playlist");
-            request.addOption("--no-mtime");
-            request.addOption("--retries", "3");
-            request.addOption("--fragment-retries", "3");
-
-            if (audioOnly) {
-                request.addOption("-f", "bestaudio/best");
-                request.addOption("-x");
-                request.addOption("--audio-format", audioFormat);
-                request.addOption("--audio-quality", "0");
-                request.addOption("--embed-metadata");
-            } else {
-                if (height == null || height.isEmpty() || "best".equals(height)) {
-                    request.addOption("-f", "bv*+ba/b");
+                try {
+                    spotifyTrack = Spotify.fetch(app, link);
+                } catch (Exception e) {
+                    throw new UserException(app.getString(R.string.err_spotify_meta));
+                }
+                if (spotifyTrack.listKind == Spotify.KIND_PLAYLIST) {
+                    listener.onStatus(app.getString(R.string.status_spotify_playlist_first,
+                            spotifyTrack.listName, spotifyTrack.title, spotifyTrack.artists));
+                } else if (spotifyTrack.listKind == Spotify.KIND_ALBUM) {
+                    listener.onStatus(app.getString(R.string.status_spotify_album_first,
+                            spotifyTrack.listName, spotifyTrack.title, spotifyTrack.artists));
                 } else {
-                    request.addOption("-S", "res:" + height + ",ext:mp4:m4a");
-                    request.addOption("-f", "bv*+ba/b");
+                    listener.onStatus(app.getString(R.string.status_spotify_info,
+                            spotifyTrack.title, spotifyTrack.artists.isEmpty() ? "—" : spotifyTrack.artists));
                 }
-                request.addOption("--merge-output-format", "mp4");
+
+                String query = spotifyTrack.query();
+                listener.onStatus(app.getString(R.string.status_spotify_search, query));
+                String youtubeUrl = pickYouTube(app, query, spotifyTrack, processId, listener);
+                if (youtubeUrl == null) {
+                    url = "ytsearch1:" + query;
+                } else {
+                    url = youtubeUrl;
+                    listener.onStatus(app.getString(R.string.status_spotify_pick, spotifyTrack.title, spotifyTrack.artists));
+                }
+                if (audioOnly) soundcloudQuery = query;
             }
 
-            Function3<Float, Long, String, Unit> callback = new Function3<Float, Long, String, Unit>() {
-                @Override
-                public Unit invoke(Float progress, Long eta, String line) {
-                    listener.onProgress(progress == null ? -1f : progress,
-                            eta == null ? -1L : eta, line == null ? "" : line);
-                    return Unit.INSTANCE;
-                }
-            };
-
-            YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, processId, true, callback);
-
-            File output = pickOutput(tmp);
-            if (output == null) {
-                throw new YouTubeFailure("No output file was created.\n" + tail(response.getOut()));
+            MediaSaver.Saved saved = null;
+            Throwable firstFailure = null;
+            tmp = makeWorkDir(app, processId);
+            try {
+                saved = attempt(app, url, audioOnly, height, audioFormat, processId, tmp, tracker, listener);
+            } catch (YoutubeDL.CanceledException e) {
+                throw e;
+            } catch (UserException e) {
+                throw e;
+            } catch (Throwable t) {
+                firstFailure = t;
             }
 
-            String ext = extension(output.getName());
-            String mime = MediaSaver.mimeForExt(ext);
-            boolean isAudio = audioOnly || MediaSaver.isAudioExt(ext);
-
-            listener.onStatus(app.getString(R.string.status_saving));
-            MediaSaver.Saved saved = MediaSaver.save(app, output, output.getName(), mime, isAudio);
+            // Spotify fallback: if YouTube failed, try the same song on SoundCloud.
+            if (saved == null && soundcloudQuery != null) {
+                deleteRecursive(tmp);
+                tmp = null;
+                tracker.reset(ProgressTracker.PHASE_SEARCH);
+                listener.onStatus(app.getString(R.string.status_spotify_fallback));
+                String scUrl = pickSoundCloud(app, soundcloudQuery, spotifyTrack, processId);
+                if (scUrl == null) scUrl = "scsearch1:" + soundcloudQuery;
+                {
+                    tmp = makeWorkDir(app, processId);
+                    try {
+                        saved = attempt(app, scUrl, audioOnly, height, audioFormat, processId, tmp, tracker, listener);
+                        firstFailure = null;
+                    } catch (YoutubeDL.CanceledException e) {
+                        throw e;
+                    } catch (Throwable t2) {
+                        String d1 = messageOf(firstFailure);
+                        String d2 = messageOf(t2);
+                        throw new Exception(d1 + "\n---\n" + d2);
+                    }
+                }
+            }
+            if (saved == null) {
+                if (firstFailure instanceof Exception) throw (Exception) firstFailure;
+                throw new Exception(messageOf(firstFailure));
+            }
             deleteRecursive(tmp);
+            tmp = null;
             listener.onSuccess(saved);
         } catch (UserException e) {
             deleteRecursive(tmp);
@@ -209,15 +255,182 @@ public final class Downloader {
             listener.onCanceled();
         } catch (Throwable t) {
             deleteRecursive(tmp);
-            String detail = t.getMessage() == null ? t.toString() : t.getMessage();
+            String detail = messageOf(t);
             listener.onError(classifyError(app, detail), detail);
         }
     }
 
+    private static File makeWorkDir(Context app, String processId) throws IOException {
+        File base = app.getExternalFilesDir(null);
+        if (base == null) base = app.getFilesDir();
+        File tmp = new File(base, "work/" + processId);
+        deleteRecursive(tmp);
+        if (!tmp.mkdirs() && !tmp.isDirectory()) {
+            throw new IOException("Cannot create temp folder");
+        }
+        return tmp;
+    }
+
+    /** One yt-dlp download into tmp, then save the result into Movies/Music. */
+    private static MediaSaver.Saved attempt(Context app, String url, boolean audioOnly,
+                                            String height, String audioFormat, String processId,
+                                            File tmp, ProgressTracker tracker, Listener listener) throws Exception {
+        YoutubeDLRequest request = new YoutubeDLRequest(url);
+        request.addOption("-o", new File(tmp, "%(title).100s.%(ext)s").getAbsolutePath());
+        request.addOption("--no-playlist");
+        request.addOption("--no-mtime");
+        request.addOption("--retries", "3");
+        request.addOption("--fragment-retries", "3");
+        request.addOption("--newline");
+        request.addOption("--progress-template", PROGRESS_TEMPLATE);
+        File cacheDir = new File(app.getFilesDir(), "ytdlp-cache");
+        //noinspection ResultOfMethodCallIgnored
+        cacheDir.mkdirs();
+        request.addOption("--cache-dir", cacheDir.getAbsolutePath());
+
+        if (audioOnly) {
+            request.addOption("-f", "bestaudio/best");
+            request.addOption("-x");
+            request.addOption("--audio-format", audioFormat);
+            request.addOption("--audio-quality", "0");
+            request.addOption("--embed-metadata");
+        } else {
+            if (height == null || height.isEmpty() || "best".equals(height)) {
+                request.addOption("-f", "bv*+ba/b");
+            } else {
+                request.addOption("-S", "res:" + height + ",ext:mp4:m4a");
+                request.addOption("-f", "bv*+ba/b");
+            }
+            request.addOption("--merge-output-format", "mp4");
+        }
+
+        Function3<Float, Long, String, Unit> callback = (progress, eta, line) -> {
+            tracker.onLine(line);
+            return Unit.INSTANCE;
+        };
+
+        YoutubeDLResponse response = YoutubeDL.getInstance().execute(request, processId, true, callback);
+
+        File output = pickOutput(tmp);
+        if (output == null) {
+            throw new IOException("No output file was created.\n" + tail(response.getOut()));
+        }
+
+        String ext = extension(output.getName());
+        String mime = MediaSaver.mimeForExt(ext);
+        boolean isAudio = audioOnly || MediaSaver.isAudioExt(ext);
+
+        tracker.setPhase(ProgressTracker.PHASE_SAVING, null);
+        listener.onStatus(app.getString(R.string.status_saving));
+        return MediaSaver.save(app, output, output.getName(), mime, isAudio);
+    }
+
+    // ---------------------------------------------------------------- Spotify search
+
+    /**
+     * Search YouTube and pick the best matching result. Returns a watch URL, or null
+     * when the search failed (the caller then falls back to ytsearch1).
+     */
+    private static String pickYouTube(Context app, String query, Spotify.Track track,
+                                      String processId, Listener listener) throws YoutubeDL.CanceledException {
+        try {
+            YoutubeDLRequest req = new YoutubeDLRequest("ytsearch8:" + query);
+            req.addOption("--flat-playlist");
+            req.addOption("--no-warnings");
+            req.addOption("--print", "%(id)s\t%(title)s\t%(channel)s\t%(duration)s\t%(view_count)s");
+            addCacheDir(app, req);
+            YoutubeDLResponse res = YoutubeDL.getInstance().execute(req, processId, false, null);
+            String out = res.getOut() == null ? "" : res.getOut();
+            String bestId = null;
+            int bestScore = Integer.MIN_VALUE;
+            for (String line : out.split("\\r?\\n")) {
+                String[] p = line.split("\t", -1);
+                if (p.length < 5) continue;
+                String id = p[0].trim();
+                if (id.isEmpty() || id.contains(" ") || "NA".equals(id)) continue;
+                long dur = parseLongSafe(p[3]);
+                long views = parseLongSafe(p[4]);
+                if (dur > 0 && track.durationMs > 0) {
+                    long sd = track.durationMs / 1000;
+                    if (dur < 30 && sd > 60) continue;
+                }
+                int score = Spotify.scoreCandidate(track, p[1], p[2], dur, views);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestId = id;
+                }
+            }
+            if (bestId == null) return null;
+            return "https://www.youtube.com/watch?v=" + bestId;
+        } catch (YoutubeDL.CanceledException e) {
+            throw e;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Search SoundCloud and pick the best matching result. Returns a page URL or null. */
+    private static String pickSoundCloud(Context app, String query, Spotify.Track track,
+                                         String processId) {
+        try {
+            YoutubeDLRequest req = new YoutubeDLRequest("scsearch5:" + query);
+            req.addOption("--flat-playlist");
+            req.addOption("--no-warnings");
+            req.addOption("--print", "%(title)s\t%(uploader)s\t%(duration)s\t%(webpage_url)s");
+            addCacheDir(app, req);
+            YoutubeDLResponse res = YoutubeDL.getInstance().execute(req, processId, false, null);
+            String out = res.getOut() == null ? "" : res.getOut();
+            String bestUrl = null;
+            int bestScore = Integer.MIN_VALUE;
+            for (String line : out.split("\\r?\\n")) {
+                String[] p = line.split("\t", -1);
+                if (p.length < 4) continue;
+                String pageUrl = p[3].trim();
+                if (!pageUrl.startsWith("http")) continue;
+                long dur = parseLongSafe(p[2]);
+                int score = Spotify.scoreCandidate(track, p[0], p[1], dur, 0);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestUrl = pageUrl;
+                }
+            }
+            return bestUrl;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void addCacheDir(Context app, YoutubeDLRequest req) {
+        File cacheDir = new File(app.getFilesDir(), "ytdlp-cache");
+        //noinspection ResultOfMethodCallIgnored
+        cacheDir.mkdirs();
+        req.addOption("--cache-dir", cacheDir.getAbsolutePath());
+    }
+
+    private static long parseLongSafe(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.isEmpty() || "NA".equalsIgnoreCase(t) || "None".equalsIgnoreCase(t)) return 0;
+        try {
+            return Math.round(Double.parseDouble(t));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static String messageOf(Throwable t) {
+        if (t == null) return "";
+        String m = t.getMessage();
+        if (m == null || m.trim().isEmpty()) m = t.toString();
+        return m;
+    }
+
+    // ---------------------------------------------------------------- errors
+
     private static String classifyError(Context app, String detail) {
         String d = detail.toLowerCase(Locale.US);
         if (d.contains("sign in to confirm") || d.contains("not a bot") || d.contains("confirm you")
-                || d.contains("po_token") || (d.contains("login required") && d.contains("youtube"))) {
+                || d.contains("po_token") || d.contains("login required") && d.contains("youtube")) {
             return app.getString(R.string.err_youtube_block);
         }
         if (d.contains("unsupported url") || d.contains("no suitable extractor")
@@ -243,11 +456,7 @@ public final class Downloader {
         return app.getString(R.string.err_unknown);
     }
 
-    private static final class YouTubeFailure extends Exception {
-        YouTubeFailure(String message) {
-            super(message);
-        }
-    }
+    // ---------------------------------------------------------------- output helpers
 
     private static File pickOutput(File dir) {
         File[] files = dir.listFiles();
@@ -288,135 +497,5 @@ public final class Downloader {
         }
         //noinspection ResultOfMethodCallIgnored
         file.delete();
-    }
-
-    // ---------------------------------------------------------------- Spotify
-
-    /**
-     * Returns null when the link is not Spotify, "" when it is a Spotify link that is
-     * not a single track (album, playlist, ...), or the track id.
-     */
-    static String spotifyTrackId(String url) {
-        if (url == null) return null;
-        String lower = url.trim();
-        if (lower.startsWith("spotify:track:")) {
-            return cleanSpotifyId(lower.substring("spotify:track:".length()));
-        }
-        Uri uri;
-        try {
-            uri = Uri.parse(lower);
-        } catch (Exception e) {
-            return null;
-        }
-        String host = uri.getHost();
-        if (host == null) return null;
-        host = host.toLowerCase(Locale.US);
-        if (!host.contains("spotify.com") && !host.equals("spoti.fi")) return null;
-        List<String> segments = uri.getPathSegments();
-        if (segments != null) {
-            for (int i = 0; i < segments.size() - 1; i++) {
-                if ("track".equalsIgnoreCase(segments.get(i))) {
-                    String id = cleanSpotifyId(segments.get(i + 1));
-                    if (!id.isEmpty()) return id;
-                }
-            }
-        }
-        return "";
-    }
-
-    private static String cleanSpotifyId(String raw) {
-        if (raw == null) return "";
-        String id = raw.trim();
-        int q = id.indexOf('?');
-        if (q >= 0) id = id.substring(0, q);
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < id.length(); i++) {
-            char c = id.charAt(i);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
-    }
-
-    /** Read track title and artists from the public Spotify embed page, then build a YouTube search query. */
-    private static String spotifySearchQuery(Context app, String trackId) throws UserException {
-        String title = null;
-        String artists = "";
-        try {
-            String html = httpGet("https://open.spotify.com/embed/track/" + trackId
-                    + "?utm_source=generator&theme=0");
-            String marker = "<script id=\"__NEXT_DATA__\" type=\"application/json\">";
-            int start = html.indexOf(marker);
-            if (start >= 0) {
-                start += marker.length();
-                int end = html.indexOf("</script>", start);
-                if (end > start) {
-                    JSONObject root = new JSONObject(html.substring(start, end));
-                    JSONObject entity = root.optJSONObject("props")
-                            .optJSONObject("pageProps")
-                            .optJSONObject("state")
-                            .optJSONObject("data")
-                            .optJSONObject("entity");
-                    if (entity != null) {
-                        title = entity.optString("name", null);
-                        JSONArray arr = entity.optJSONArray("artists");
-                        StringBuilder sb = new StringBuilder();
-                        if (arr != null) {
-                            for (int i = 0; i < arr.length(); i++) {
-                                JSONObject a = arr.optJSONObject(i);
-                                if (a == null) continue;
-                                String name = a.optString("name", "");
-                                if (name.isEmpty()) continue;
-                                if (sb.length() > 0) sb.append(", ");
-                                sb.append(name);
-                            }
-                        }
-                        artists = sb.toString();
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-
-        if (title == null || title.trim().isEmpty()) {
-            // Fallback: oEmbed endpoint
-            try {
-                String json = httpGet("https://open.spotify.com/oembed?url="
-                        + URLEncoder.encode("https://open.spotify.com/track/" + trackId, "UTF-8"));
-                JSONObject o = new JSONObject(json);
-                title = o.optString("title", null);
-            } catch (Exception ignored) {
-            }
-        }
-
-        if (title == null || title.trim().isEmpty()) {
-            throw new UserException(app.getString(R.string.err_spotify_meta));
-        }
-        title = title.trim();
-        if (artists.isEmpty()) return title;
-        return title + " " + artists;
-    }
-
-    private static String httpGet(String urlString) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlString).openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(15000);
-        conn.setRequestMethod("GET");
-        conn.setRequestProperty("User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
-        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
-        int code = conn.getResponseCode();
-        InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-        if (stream == null) throw new IOException("HTTP " + code);
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            char[] buf = new char[8192];
-            int n;
-            while ((n = reader.read(buf)) > 0) sb.append(buf, 0, n);
-        }
-        conn.disconnect();
-        if (code >= 400) throw new IOException("HTTP " + code);
-        return sb.toString();
     }
 }
