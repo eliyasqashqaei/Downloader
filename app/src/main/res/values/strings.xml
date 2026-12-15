@@ -27,7 +27,7 @@
     <string name="btn_share">اشتراک‌گذاری</string>
     <string name="btn_update">به‌روزرسانی موتور</string>
 
-    <string name="spotify_note">نکته اسپاتیفای: دانلود مستقیم از اسپاتیفای ممکن نیست. اپ لینک آهنگ اسپاتیفای را می‌خواند و همان آهنگ را با نام و خواننده از یوتیوب پیدا و دانلود می‌کند.</string>
+    <string name="spotify_note">نکته اسپاتیفای: فایل مستقیم از اسپاتیفای دانلود نمی‌شود (فایل‌های اسپاتیفای DRM دارند). اپ نام آهنگ و خواننده را از لینک اسپاتیفای (تک‌آهنگ، آلبوم یا پلی‌لیست) می‌خواند و همان آهنگ را از یوتیوب — و اگر نشد از ساندکلاد — پیدا و دانلود می‌کند.</string>
 
     <string name="engine_loading">موتور دانلود: در حال آماده‌سازی…</string>
     <string name="engine_ready">موتور دانلود آماده است</string>
@@ -35,6 +35,7 @@
     <string name="engine_updated">موتور دانلود به‌روز شد</string>
     <string name="engine_up_to_date">موتور دانلود از قبل به‌روز بود</string>
     <string name="engine_update_failed">به‌روزرسانی موتور ناموفق بود (اتصال اینترنت یا دسترسی به گیت‌هاب را بررسی کنید)</string>
+    <string name="engine_update_starting">در حال بررسی نسخه جدید yt-dlp در گیت‌هاب…</string>
 
     <string name="history_title">تاریخچه دانلودها</string>
     <string name="history_clear">پاک کردن همه</string>
@@ -46,17 +47,34 @@
     <string name="result_saved_to">ذخیره شد در</string>
 
     <string name="status_preparing">در حال آماده‌سازی موتور دانلود…</string>
+    <string name="status_warm">آماده‌سازی اولیه موتور دانلود (فقط بار اول): %1$s</string>
+    <string name="status_starting_engine">در حال راه‌اندازی موتور دانلود…</string>
     <string name="status_downloading">در حال دانلود…</string>
+    <string name="status_download_video">در حال دانلود ویدیو…</string>
+    <string name="status_download_audio">در حال دانلود صدا…</string>
     <string name="status_converting">در حال تبدیل صدا…</string>
-    <string name="status_merging">در حال ترکیب ویدیو و صدا…</string>
+    <string name="status_converting_to">در حال تبدیل صدا به %1$s با ffmpeg…</string>
+    <string name="status_merging">در حال ترکیب ویدیو و صدا با ffmpeg…</string>
+    <string name="status_finalizing">در حال افزودن اطلاعات به فایل…</string>
     <string name="status_saving">در حال ذخیره در حافظه گوشی…</string>
+    <string name="status_search_phase">در حال آماده‌سازی لینک…</string>
     <string name="status_spotify">دریافت اطلاعات آهنگ از اسپاتیفای…</string>
-    <string name="status_spotify_search">جست‌وجوی آهنگ در یوتیوب: %1$s</string>
+    <string name="status_spotify_info">اسپاتیفای: «%1$s» از «%2$s»</string>
+    <string name="status_spotify_album_first">آلبوم «%1$s» — آهنگ اول: «%2$s» از %3$s</string>
+    <string name="status_spotify_playlist_first">پلی‌لیست «%1$s» — آهنگ اول: «%2$s» از %3$s</string>
+    <string name="status_spotify_search">جست‌وجوی همان آهنگ در یوتیوب: %1$s</string>
+    <string name="status_spotify_pick">بهترین نتیجه پیدا شد؛ شروع دانلود «%1$s»…</string>
+    <string name="status_spotify_fallback">دانلود از یوتیوب نشد؛ امتحان از ساندکلاد…</string>
     <string name="status_canceling">در حال لغو…</string>
     <string name="status_canceled">دانلود لغو شد</string>
     <string name="status_done">ذخیره شد</string>
     <string name="eta_remaining">زمان باقی‌مانده: %1$s</string>
     <string name="eta_unknown">زمان باقی‌مانده: --:--</string>
+    <string name="eta_calculating">در حال محاسبه زمان…</string>
+    <string name="eta_part_done">این بخش کامل شد</string>
+    <string name="eta_please_wait">لطفاً صبر کنید…</string>
+    <string name="eta_speed">سرعت: %1$s</string>
+    <string name="percent_unknown">—</string>
 
     <string name="err_empty_link">اول لینک را وارد کنید.</string>
     <string name="err_no_clipboard">در کلیپ‌بورد لینکی پیدا نشد.</string>
@@ -64,7 +82,7 @@
     <string name="err_permission_storage">برای ذخیره فایل در گوشی، اجازه دسترسی به حافظه لازم است. دوباره دکمه دانلود را بزنید.</string>
     <string name="err_no_file">فایلی برای ذخیره پیدا نشد. لینک را بررسی کنید.</string>
     <string name="err_engine">موتور دانلود آماده نشد: %1$s</string>
-    <string name="err_spotify_not_track">فقط لینک تک‌آهنگ اسپاتیفای پشتیبانی می‌شود (آلبوم و پلی‌لیست نه).</string>
+    <string name="err_spotify_not_track">لینک تک‌آهنگ، آلبوم یا پلی‌لیست اسپاتیفای را وارد کنید. (صفحه هنرمند، پادکست و برنامه پشتیبانی نمی‌شود.)</string>
     <string name="err_spotify_meta">اطلاعات آهنگ اسپاتیفای خوانده نشد. لینک را بررسی کنید یا لینک یوتیوب همان آهنگ را بدهید.</string>
     <string name="err_youtube_block">یوتیوب این درخواست را محدود کرده است. دکمه «به‌روزرسانی موتور» را بزنید و دوباره تلاش کنید.</string>
     <string name="err_unsupported">این لینک پشتیبانی نمی‌شود یا صفحه ویدیو قابل خواندن نیست.</string>
