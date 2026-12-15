@@ -16,7 +16,7 @@ public final class Ui {
 
     private static final char[] FA_DIGITS = {'۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'};
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s\"'<>]+");
-    private static final Pattern SPOTIFY_PATTERN = Pattern.compile("spotify:track:[A-Za-z0-9]+");
+    private static final Pattern SPOTIFY_PATTERN = Pattern.compile("spotify:(?:track|album|playlist):[A-Za-z0-9]+");
 
     private Ui() {
     }
@@ -62,9 +62,21 @@ public final class Ui {
 
     public static String formatDuration(long seconds) {
         if (seconds < 0) return "--:--";
+        if (seconds >= 3600) {
+            return fa(String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60));
+        }
         long m = seconds / 60;
         long s = seconds % 60;
         return fa(String.format(Locale.US, "%02d:%02d", m, s));
+    }
+
+    /** Download speed, e.g. "۱٫۲ مگابایت/ثانیه". */
+    public static String formatSpeed(double bytesPerSecond) {
+        if (bytesPerSecond <= 0) return "";
+        if (bytesPerSecond < 1024) return fa(String.format(Locale.US, "%.0f", bytesPerSecond)) + " بایت/ثانیه";
+        double kb = bytesPerSecond / 1024.0;
+        if (kb < 1024) return fa(String.format(Locale.US, "%.0f", kb)) + " کیلوبایت/ثانیه";
+        return fa(String.format(Locale.US, "%.1f", kb / 1024.0)) + " مگابایت/ثانیه";
     }
 
     public static String formatTime(long millis) {

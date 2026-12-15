@@ -83,6 +83,8 @@ dependencies {
     // yt-dlp + bundled Python + ffmpeg (runs fully on the phone, no server needed)
     implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
     implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
-    // FileProvider for sharing downloaded files on Android 8-9
+    // FileProvider for sharing downloaded files on Android 7-9
     implementation 'androidx.core:core:1.12.0'
+    // Zip reading with symlink support (same version the engine library uses)
+    implementation 'org.apache.commons:commons-compress:1.12'
 }
