@@ -1,0 +1,88 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.eliyas.universaldownloader'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.eliyas.universaldownloader"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        // Phones only: 64-bit ARM and 32-bit ARM
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("../keystore/release.jks")
+            storePassword "universaldownloader"
+            keyAlias "universaldownloader"
+            keyPassword "universaldownloader"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    packaging {
+        jniLibs {
+            // Compress native libs into the APK and extract them on install.
+            // youtubedl-android needs real files in nativeLibraryDir.
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += [
+                    'META-INF/DEPENDENCIES',
+                    'META-INF/LICENSE',
+                    'META-INF/LICENSE.txt',
+                    'META-INF/LICENSE.md',
+                    'META-INF/NOTICE',
+                    'META-INF/NOTICE.txt',
+                    'META-INF/NOTICE.md',
+                    'META-INF/*.SF',
+                    'META-INF/*.DSA',
+                    'META-INF/*.RSA',
+                    'META-INF/INDEX.LIST'
+            ]
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Keep all Kotlin stdlib modules on the same version (avoids duplicate classes)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+    // yt-dlp + bundled Python + ffmpeg (runs fully on the phone, no server needed)
+    implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
+    // FileProvider for sharing downloaded files on Android 7-9
+    implementation 'androidx.core:core:1.12.0'
+}

@@ -1,2 +1,0 @@
-src/com/app/universaldownloader/MainActivity.java
-build/gen/com/app/universaldownloader/R.java

@@ -1,0 +1,12 @@
+# Build outputs
+build/
+app/build/
+.gradle/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Downloaded APK copies (the release APK lives in dist/ and on GitHub Releases)
+app/release/
+dist/
