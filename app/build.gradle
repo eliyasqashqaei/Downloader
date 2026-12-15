@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId "com.eliyas.universaldownloader"
-        minSdk 24
+        minSdk 26
         targetSdk 34
         versionCode 1
         versionName "1.0.0"
@@ -83,6 +83,6 @@ dependencies {
     // yt-dlp + bundled Python + ffmpeg (runs fully on the phone, no server needed)
     implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
     implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
-    // FileProvider for sharing downloaded files on Android 7-9
+    // FileProvider for sharing downloaded files on Android 8-9
     implementation 'androidx.core:core:1.12.0'
 }
