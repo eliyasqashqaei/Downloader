@@ -32,8 +32,10 @@ import android.widget.Toast;
 
 import com.yausername.youtubedl_android.YoutubeDL;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -89,6 +91,32 @@ public class MainActivity extends Activity {
     private String lastClipUrl = null;
     private boolean engineReady = false;
 
+    /** Engine warm-up messages shown in the engine status row. */
+    private final Downloader.Listener initListener = new Downloader.Listener() {
+        @Override
+        public void onStatus(String message) {
+            ui.post(() -> {
+                if (!engineReady) engineStatus.setText(message);
+            });
+        }
+
+        @Override
+        public void onProgress(ProgressTracker.Update update) {
+        }
+
+        @Override
+        public void onSuccess(MediaSaver.Saved file) {
+        }
+
+        @Override
+        public void onError(String userMessage, String detail) {
+        }
+
+        @Override
+        public void onCanceled() {
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -105,7 +133,14 @@ public class MainActivity extends Activity {
         history.addAll(HistoryStore.load(this));
         renderHistory();
         handleSharedIntent(getIntent());
+        Downloader.addInitListener(initListener);
         startEngineInit();
+    }
+
+    @Override
+    protected void onDestroy() {
+        Downloader.removeInitListener(initListener);
+        super.onDestroy();
     }
 
     @Override
@@ -261,7 +296,13 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ Engine
 
     private void startEngineInit() {
+        if (Downloader.isReady()) {
+            engineReady = true;
+            updateEngineLabel(getString(R.string.engine_ready), Downloader.engineVersion(this));
+            return;
+        }
         engineStatus.setText(R.string.engine_loading);
+        Downloader.warmUpAsync(getApplicationContext());
         new Thread(() -> {
             try {
                 Downloader.ensureInit(getApplicationContext(), null);
@@ -285,12 +326,12 @@ public class MainActivity extends Activity {
         if (updatingEngine) return;
         updatingEngine = true;
         updateButton.setEnabled(false);
-        engineStatus.setText(R.string.engine_updating);
+        engineStatus.setText(R.string.engine_update_starting);
         new Thread(() -> {
             String message;
             boolean ok = false;
             try {
-                boolean changed = Downloader.updateEngine(getApplicationContext());
+                boolean changed = EngineUpdater.manualUpdate(getApplicationContext());
                 message = getString(changed ? R.string.engine_updated : R.string.engine_up_to_date);
                 ok = true;
             } catch (Throwable t) {
@@ -327,7 +368,7 @@ public class MainActivity extends Activity {
             showError(getString(R.string.err_empty_link), null);
             return;
         }
-        if (!raw.startsWith("http://") && !raw.startsWith("https://") && !raw.startsWith("spotify:track:")) {
+        if (!raw.startsWith("http://") && !raw.startsWith("https://") && !raw.startsWith("spotify:")) {
             showError(getString(R.string.err_bad_link), null);
             return;
         }
@@ -351,9 +392,10 @@ public class MainActivity extends Activity {
         errorCard.setVisibility(View.GONE);
         resultCard.setVisibility(View.GONE);
         progressCard.setVisibility(View.VISIBLE);
+        downloadProgress.setIndeterminate(false);
         downloadProgress.setProgress(0);
-        percentText.setText(Ui.fa("0") + "٪");
-        etaText.setText(R.string.eta_unknown);
+        percentText.setText(R.string.percent_unknown);
+        etaText.setText(R.string.eta_calculating);
         statusText.setText(R.string.status_preparing);
         cancelButton.setEnabled(true);
 
@@ -375,8 +417,8 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onProgress(float progress, long etaSeconds, String line) {
-                ui.post(() -> updateProgress(progress, etaSeconds, line));
+            public void onProgress(ProgressTracker.Update update) {
+                ui.post(() -> updateProgress(update));
             }
 
             @Override
@@ -405,24 +447,77 @@ public class MainActivity extends Activity {
                 height, format, processId, listener), "download-" + processId).start();
     }
 
-    private void updateProgress(float progress, long etaSeconds, String line) {
-        if (!busy) return;
-        if (line.contains("[ExtractAudio]") || line.contains("[FixupM3u8]")) {
-            statusText.setText(R.string.status_converting);
-        } else if (line.contains("[Merger]") || line.contains("[VideoRemuxer]")
-                || line.contains("[VideoConvertor]")) {
-            statusText.setText(R.string.status_merging);
-        } else if (line.contains("[download]")) {
-            statusText.setText(R.string.status_downloading);
+    private void updateProgress(ProgressTracker.Update u) {
+        if (!busy || u == null) return;
+        boolean downloadPhase = u.phase == ProgressTracker.PHASE_DOWNLOAD_VIDEO
+                || u.phase == ProgressTracker.PHASE_DOWNLOAD_AUDIO
+                || u.phase == ProgressTracker.PHASE_DOWNLOAD;
+
+        switch (u.phase) {
+            case ProgressTracker.PHASE_PREPARING:
+                statusText.setText(R.string.status_preparing);
+                break;
+            case ProgressTracker.PHASE_SEARCH:
+                statusText.setText(R.string.status_search_phase);
+                break;
+            case ProgressTracker.PHASE_DOWNLOAD_VIDEO:
+                statusText.setText(R.string.status_download_video);
+                break;
+            case ProgressTracker.PHASE_DOWNLOAD_AUDIO:
+                statusText.setText(R.string.status_download_audio);
+                break;
+            case ProgressTracker.PHASE_DOWNLOAD:
+                statusText.setText(R.string.status_downloading);
+                break;
+            case ProgressTracker.PHASE_MERGE:
+                statusText.setText(R.string.status_merging);
+                break;
+            case ProgressTracker.PHASE_CONVERT: {
+                String fmt = (u.detail == null || u.detail.isEmpty()) ? "" : u.detail.toUpperCase(Locale.US);
+                if (fmt.isEmpty()) statusText.setText(R.string.status_converting);
+                else statusText.setText(getString(R.string.status_converting_to, fmt));
+                break;
+            }
+            case ProgressTracker.PHASE_FINALIZE:
+                statusText.setText(R.string.status_finalizing);
+                break;
+            case ProgressTracker.PHASE_SAVING:
+                statusText.setText(R.string.status_saving);
+                break;
+            default:
+                break;
         }
-        if (progress >= 0f) {
-            int pct = Math.round(Math.max(0f, Math.min(1f, progress)) * 100f);
+
+        if (downloadPhase && u.percent >= 0f) {
+            if (downloadProgress.isIndeterminate()) downloadProgress.setIndeterminate(false);
+            int pct = Math.round(Math.max(0f, Math.min(1f, u.percent)) * 100f);
             downloadProgress.setProgress(pct);
             percentText.setText(Ui.fa(String.valueOf(pct)) + "٪");
-            if (etaSeconds > 0) {
-                etaText.setText(getString(R.string.eta_remaining, Ui.formatDuration(etaSeconds)));
+            StringBuilder sb = new StringBuilder();
+            if (u.etaSeconds > 0) {
+                sb.append(getString(R.string.eta_remaining, Ui.formatDuration(u.etaSeconds)));
+            } else if (u.etaSeconds == 0) {
+                sb.append(getString(R.string.eta_part_done));
             } else {
-                etaText.setText(R.string.eta_unknown);
+                sb.append(getString(R.string.eta_calculating));
+            }
+            if (u.speed > 0) {
+                sb.append(" • ").append(getString(R.string.eta_speed, Ui.formatSpeed(u.speed)));
+            }
+            etaText.setText(sb.toString());
+        } else {
+            // No real percent for this phase (merge, convert, saving, or unknown size).
+            if (!downloadProgress.isIndeterminate()) downloadProgress.setIndeterminate(true);
+            if (downloadPhase && u.downloaded >= 0) {
+                percentText.setText(Ui.formatSize(u.downloaded));
+                if (u.speed > 0) etaText.setText(getString(R.string.eta_speed, Ui.formatSpeed(u.speed)));
+                else etaText.setText(R.string.eta_calculating);
+            } else if (downloadPhase) {
+                percentText.setText(R.string.percent_unknown);
+                etaText.setText(R.string.eta_calculating);
+            } else {
+                percentText.setText(R.string.percent_unknown);
+                etaText.setText(R.string.eta_please_wait);
             }
         }
     }
@@ -446,6 +541,7 @@ public class MainActivity extends Activity {
         cancelRequested = false;
         currentProcessId = null;
         downloadButton.setEnabled(true);
+        downloadProgress.setIndeterminate(false);
         progressCard.setVisibility(View.GONE);
         errorCard.setVisibility(View.GONE);
         resultCard.setVisibility(View.VISIBLE);
@@ -475,6 +571,7 @@ public class MainActivity extends Activity {
         cancelRequested = false;
         currentProcessId = null;
         downloadButton.setEnabled(true);
+        downloadProgress.setIndeterminate(false);
         progressCard.setVisibility(View.GONE);
         showError(userMessage, detail);
     }
@@ -484,6 +581,7 @@ public class MainActivity extends Activity {
         cancelRequested = false;
         currentProcessId = null;
         downloadButton.setEnabled(true);
+        downloadProgress.setIndeterminate(false);
         progressCard.setVisibility(View.GONE);
         Toast.makeText(this, R.string.status_canceled, Toast.LENGTH_SHORT).show();
     }
